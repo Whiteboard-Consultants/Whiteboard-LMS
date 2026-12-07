@@ -5,10 +5,16 @@ import {
   isEmailServiceConfigured,
 } from '@/lib/email-service';
 import {
-  getBudgetLabel,
-  getCareerStageLabel,
-  getMbaReasonLabel,
-  getProgramTimelineLabel,
+  getBlockerLabel,
+  getCareerNowLabel,
+  getCourseLabel,
+  getIndustryLabel,
+  getLearningStyleLabel,
+  getMbaPriorityLabel,
+  getQualificationLabel,
+  getSuccessLabel,
+  getWorkExperienceLabel,
+  getWorkSituationLabel,
   type MbaLandingFormData,
 } from '@/lib/schemas/mba-landing-form';
 import { siteConfig } from '@/lib/seo';
@@ -21,28 +27,32 @@ const CONTACT_EMAIL = siteConfig.contact.email;
 const CONTACT_PHONE = siteConfig.contact.phone;
 const CONTACT_PHONE_TEL = CONTACT_PHONE.replace(/\D/g, '');
 
-function formatCallbackDate(dateStr: string): string {
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-IN', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+function firstNameOf(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] || fullName;
 }
 
 function buildFieldsHtml(data: MbaLandingSubmissionData): string {
   const rows = [
-    ['First Name', data.firstName],
-    ['Last Name', data.lastName],
+    ['Full Name', data.fullName],
     ['Email', data.email],
-    ['Phone', data.phone || 'Not provided'],
-    ['Career Stage', getCareerStageLabel(data.careerStage)],
-    ['Why MBA?', getMbaReasonLabel(data.mbaReason)],
-    ['Budget', getBudgetLabel(data.budget)],
-    ['Program Start Timeline', getProgramTimelineLabel(data.programTimeline)],
-    ['Biggest Challenge', data.biggestChallenge],
-    ['Preferred Callback Date', formatCallbackDate(data.callbackDate)],
-    ['Preferred Callback Time', data.callbackTime],
+    ['Phone', `+91 ${data.phone}`],
+    ['Course', getCourseLabel(data.course)],
+    ['Qualification', getQualificationLabel(data.qualification)],
+    ['Work Experience', getWorkExperienceLabel(data.workExperience)],
+    ['Work Situation', getWorkSituationLabel(data.workSituation)],
+    ['Industry', getIndustryLabel(data.industry)],
+    ['What is standing in the way', getBlockerLabel(data.blocker)],
+    ['What matters most', getMbaPriorityLabel(data.mbaPriority)],
+    ['Career right now', getCareerNowLabel(data.careerNow)],
+    ['How they learn', getLearningStyleLabel(data.learningStyle)],
+    ['Success in one year', getSuccessLabel(data.successLooksLike)],
+    ['Claim support', data.claimSupport === 'yes' ? 'Yes' : 'No'],
+    ['Date of Birth', data.dateOfBirth],
+    ['State', data.state],
+    ['Assisted', data.assisted === 'yes' ? 'Yes' : 'No'],
+    ['Counsellor Code', data.counsellorCode || 'Not provided'],
+    ['Coupon', data.couponCode || 'None'],
+    ['Whiteboard Consultants Assured', data.assured ? 'Yes' : 'No'],
     ['Submitted At', new Date(data.submittedAt).toLocaleString('en-IN')],
   ];
 
@@ -56,17 +66,26 @@ function buildFieldsHtml(data: MbaLandingSubmissionData): string {
 
 function buildFieldsText(data: MbaLandingSubmissionData): string {
   return `
-First Name: ${data.firstName}
-Last Name: ${data.lastName}
+Full Name: ${data.fullName}
 Email: ${data.email}
-Phone: ${data.phone || 'Not provided'}
-Career Stage: ${getCareerStageLabel(data.careerStage)}
-Why MBA?: ${getMbaReasonLabel(data.mbaReason)}
-Budget: ${getBudgetLabel(data.budget)}
-Program Start Timeline: ${getProgramTimelineLabel(data.programTimeline)}
-Biggest Challenge: ${data.biggestChallenge}
-Preferred Callback Date: ${formatCallbackDate(data.callbackDate)}
-Preferred Callback Time: ${data.callbackTime}
+Phone: +91 ${data.phone}
+Course: ${getCourseLabel(data.course)}
+Qualification: ${getQualificationLabel(data.qualification)}
+Work Experience: ${getWorkExperienceLabel(data.workExperience)}
+Work Situation: ${getWorkSituationLabel(data.workSituation)}
+Industry: ${getIndustryLabel(data.industry)}
+What is standing in the way: ${getBlockerLabel(data.blocker)}
+What matters most: ${getMbaPriorityLabel(data.mbaPriority)}
+Career right now: ${getCareerNowLabel(data.careerNow)}
+How they learn: ${getLearningStyleLabel(data.learningStyle)}
+Success in one year: ${getSuccessLabel(data.successLooksLike)}
+Claim support: ${data.claimSupport === 'yes' ? 'Yes' : 'No'}
+Date of Birth: ${data.dateOfBirth}
+State: ${data.state}
+Assisted: ${data.assisted === 'yes' ? 'Yes' : 'No'}
+Counsellor Code: ${data.counsellorCode || 'Not provided'}
+Coupon: ${data.couponCode || 'None'}
+Whiteboard Consultants Assured: ${data.assured ? 'Yes' : 'No'}
 Submitted At: ${new Date(data.submittedAt).toLocaleString('en-IN')}
   `.trim();
 }
@@ -83,20 +102,19 @@ export async function sendMbaLandingAdminNotification(
     const adminEmail = getAdminNotificationAddress();
     const transporter = await createTransporter();
     const fromEmail = getOutboundFromAddress();
-    const formattedDate = formatCallbackDate(data.callbackDate);
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
-        <h2 style="color: #005294; margin-bottom: 8px;">Online MBA Enquiry</h2>
-        <p style="color: #64748b; margin-top: 0;">A new Online MBA enquiry has been submitted on whiteboardconsultant.com.</p>
+        <h2 style="color: #005294; margin-bottom: 8px;">Online MBA Match Enquiry</h2>
+        <p style="color: #64748b; margin-top: 0;">A new Online MBA match enquiry has been submitted on whiteboardconsultant.com. A trained advisor should call this student first.</p>
         <table style="width:100%;border-collapse:collapse;margin:20px 0;">
           ${buildFieldsHtml(data)}
         </table>
         <div style="background-color:#ecfdf5;padding:15px;border-radius:6px;border-left:4px solid #10b981;">
-          <p style="margin:0;">Please connect with the student on <strong>${formattedDate}</strong> at <strong>${data.callbackTime}</strong> (Mon–Sat, 10:30 AM – 6:00 PM).</p>
+          <p style="margin:0;">Please call <strong>${data.fullName}</strong> on <strong>+91 ${data.phone}</strong>.</p>
           <p style="margin:10px 0 0 0;">
-            <a href="mailto:${data.email}?subject=Re: Your Online MBA Enquiry - Whiteboard Consultants" style="color:#2563eb;">Reply to ${data.email}</a>
-            ${data.phone ? `&nbsp;|&nbsp;<a href="tel:${data.phone}" style="color:#2563eb;">Call ${data.phone}</a>` : ''}
+            <a href="mailto:${data.email}?subject=Re: Your Online MBA Match - Whiteboard Consultants" style="color:#2563eb;">Reply to ${data.email}</a>
+            &nbsp;|&nbsp;<a href="tel:+91${data.phone}" style="color:#2563eb;">Call +91 ${data.phone}</a>
           </p>
         </div>
       </div>
@@ -105,7 +123,7 @@ export async function sendMbaLandingAdminNotification(
     const info = await transporter.sendMail({
       from: `"Whiteboard Consultants" <${fromEmail}>`,
       to: adminEmail,
-      subject: 'Online MBA Enquiry',
+      subject: 'Online MBA Match Enquiry',
       text: `Online MBA Enquiry\n\n${buildFieldsText(data)}`,
       html: htmlContent,
     });
@@ -129,24 +147,22 @@ export async function sendMbaLandingConfirmation(
 
     const transporter = await createTransporter();
     const fromEmail = getOutboundFromAddress();
-    const formattedDate = formatCallbackDate(data.callbackDate);
     const logoUrl = `${siteConfig.url}/logo.png`;
+    const firstName = firstNameOf(data.fullName);
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
         <div style="text-align: center; margin-bottom: 24px;">
           <img src="${logoUrl}" alt="Whiteboard Consultants" style="max-width: 200px; height: auto;">
         </div>
-        <h2 style="color: #005294;">Thank you for your Online MBA enquiry!</h2>
-        <p>Dear ${data.firstName},</p>
-        <p>We have received your enquiry and appreciate you sharing your career goals with us. Our counsellors will review your details and match you with Online MBA programs suited to your profile.</p>
+        <h2 style="color: #005294;">Thank you for your Online MBA match request</h2>
+        <p>Dear ${firstName},</p>
+        <p>We have received your answers. A trained advisor from Whiteboard Consultants will call you first to walk through the MBA options that fit your career stage.</p>
         <div style="background-color: #f8fafc; padding: 16px; border-radius: 6px; margin: 20px 0; border-left: 4px solid #005294;">
-          <h3 style="margin: 0 0 8px 0; color: #005294;">Your scheduled consultation</h3>
-          <p style="margin: 0;"><strong>Date:</strong> ${formattedDate}</p>
-          <p style="margin: 8px 0 0 0;"><strong>Time:</strong> ${data.callbackTime}</p>
-          <p style="margin: 12px 0 0 0; color: #64748b; font-size: 14px;">Our official working hours: Mon–Sat, 10:30 AM to 6:00 PM</p>
+          <p style="margin: 0;"><strong>Course:</strong> ${getCourseLabel(data.course)}</p>
+          <p style="margin: 8px 0 0 0;"><strong>What matters most:</strong> ${getMbaPriorityLabel(data.mbaPriority)}</p>
         </div>
-        <p>We look forward to helping you find the right Online MBA program for your career growth.</p>
+        <p>Every advisor here is trained by experienced mentors.</p>
         <p>Need help sooner? Call us at <a href="tel:+${CONTACT_PHONE_TEL}" style="color:#2563eb;">${CONTACT_PHONE}</a> or email <a href="mailto:${CONTACT_EMAIL}" style="color:#2563eb;">${CONTACT_EMAIL}</a>.</p>
         <p>Warm regards,<br><strong>The Whiteboard Consultants Team</strong></p>
         <hr style="margin: 20px 0; border: none; border-top: 1px solid #e2e8f0;">
@@ -155,17 +171,14 @@ export async function sendMbaLandingConfirmation(
     `;
 
     const textContent = `
-Thank you for your Online MBA enquiry!
+Thank you for your Online MBA match request
 
-Dear ${data.firstName},
+Dear ${firstName},
 
-We have received your enquiry and appreciate you sharing your career goals with us.
+We have received your answers. A trained advisor from Whiteboard Consultants will call you first.
 
-Your scheduled consultation:
-Date: ${formattedDate}
-Time: ${data.callbackTime}
-
-Our team will connect with you at the chosen date and time (Mon–Sat, 10:30 AM – 6:00 PM).
+Course: ${getCourseLabel(data.course)}
+What matters most: ${getMbaPriorityLabel(data.mbaPriority)}
 
 Need help sooner?
 Call: ${CONTACT_PHONE}
@@ -178,7 +191,7 @@ The Whiteboard Consultants Team
     const info = await transporter.sendMail({
       from: `"Whiteboard Consultants" <${fromEmail}>`,
       to: data.email,
-      subject: 'Thank You for Your Online MBA Enquiry – Whiteboard Consultants',
+      subject: 'Thank You for Your Online MBA Match Request – Whiteboard Consultants',
       text: textContent,
       html: htmlContent,
     });

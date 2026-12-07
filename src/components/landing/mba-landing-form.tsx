@@ -1,180 +1,247 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  addMonths,
-  endOfMonth,
-  format,
-  isBefore,
-  isSunday,
-  startOfDay,
-  startOfMonth,
-} from 'date-fns';
 import { toast } from 'sonner';
-import { Calendar } from '@/components/ui/calendar';
+import {
+  BadgeCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Handshake,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FacebookPixelEvents } from '@/lib/facebook-pixel';
 import {
-  budgetOptions,
-  careerStageOptions,
+  blockerOptions,
+  careerNowOptions,
+  courseOptions,
+  indianStates,
+  industryOptions,
+  learningStyleOptions,
+  mbaLeadDetailsSchema,
   mbaLandingFormSchema,
-  mbaReasonOptions,
-  programTimelineOptions,
+  mbaPriorityOptions,
+  qualificationOptions,
+  successOptions,
+  workExperienceOptions,
+  workSituationOptions,
+  yesNoOptions,
   type MbaLandingFormData,
+  type MbaLeadDetails,
 } from '@/lib/schemas/mba-landing-form';
 
-const TIME_SLOTS = [
-  '10:30 AM',
-  '11:00 AM',
-  '11:30 AM',
-  '12:00 PM',
-  '12:30 PM',
-  '1:00 PM',
-  '1:30 PM',
-  '2:00 PM',
-  '2:30 PM',
-  '3:00 PM',
-  '3:30 PM',
-  '4:00 PM',
-  '4:30 PM',
-  '5:00 PM',
-  '5:30 PM',
-] as const;
+type QuizField = keyof Pick<
+  MbaLandingFormData,
+  | 'qualification'
+  | 'workExperience'
+  | 'workSituation'
+  | 'industry'
+  | 'blocker'
+  | 'mbaPriority'
+  | 'careerNow'
+  | 'learningStyle'
+  | 'successLooksLike'
+  | 'claimSupport'
+>;
 
-type FormStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+type QuizOption = {
+  value: string;
+  label: string;
+  description?: string;
+  locked?: boolean;
+};
 
-const steps = [
-  { number: 1, title: 'Your Details', description: "Let's start with your name" },
-  { number: 2, title: 'Contact Info', description: 'How can we reach you?' },
-  { number: 3, title: 'Career Stage', description: 'Where are you in your career right now?' },
+const QUESTIONS: {
+  field: QuizField;
+  title: string;
+  options: readonly QuizOption[];
+}[] = [
   {
-    number: 4,
-    title: 'Why an MBA?',
-    description: 'Why are you planning to do an MBA?',
-  },
-  { number: 5, title: 'Your Budget', description: 'What is your approximate budget?' },
-  {
-    number: 6,
-    title: 'Program Start Timeline',
-    description: 'When are you planning to start?',
+    field: 'qualification',
+    title: "What's your highest qualification?",
+    options: qualificationOptions,
   },
   {
-    number: 7,
-    title: 'Your Biggest Challenge',
-    description: "What's holding you back from starting your MBA?",
+    field: 'workExperience',
+    title: 'How many years of work experience do you have?',
+    options: workExperienceOptions,
   },
   {
-    number: 8,
-    title: 'Schedule Your Call',
-    description: 'When would you like us to connect with you?',
+    field: 'workSituation',
+    title: "What's your current work situation?",
+    options: workSituationOptions,
+  },
+  {
+    field: 'industry',
+    title: 'What field/industry do you work in?',
+    options: industryOptions,
+  },
+  {
+    field: 'blocker',
+    title: "What's standing between you and the life upgrade you want?",
+    options: blockerOptions,
+  },
+  {
+    field: 'mbaPriority',
+    title: 'When you think about doing an MBA, what matters most to you?',
+    options: mbaPriorityOptions,
+  },
+  {
+    field: 'careerNow',
+    title: 'Where are you in your career right now? Be honest!',
+    options: careerNowOptions,
+  },
+  {
+    field: 'learningStyle',
+    title: 'How do you learn best?',
+    options: learningStyleOptions,
+  },
+  {
+    field: 'successLooksLike',
+    title: 'One year after finishing your MBA, what does success look like to you?',
+    options: successOptions,
+  },
+  {
+    field: 'claimSupport',
+    title:
+      'Whiteboard Consultants offers post-admission support and refund assistance. Would you like to claim it for free?',
+    options: yesNoOptions,
   },
 ];
 
+const labelClass = 'text-sm font-semibold text-slate-900 dark:text-slate-100';
+
+const fieldClass =
+  'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 [color-scheme:light] focus:border-blue-600 focus:ring-2 focus:ring-blue-200 dark:border-slate-500 dark:bg-slate-950 dark:text-slate-50 dark:placeholder:text-slate-400 dark:[color-scheme:dark] dark:focus:ring-blue-900';
+
+const checkboxClass =
+  'border-slate-500 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 dark:border-slate-300';
+
 export function MbaLandingForm() {
-  const [currentStep, setCurrentStep] = useState<FormStep>(1);
+  const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState<'quiz' | 'bridge' | 'details' | 'success'>('quiz');
+  const [answers, setAnswers] = useState<Partial<Record<QuizField, string>>>({});
+  const [stepError, setStepError] = useState('');
+  const [blockerUnlocked, setBlockerUnlocked] = useState(false);
+  const [couponNote, setCouponNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
 
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const minMonth = useMemo(() => startOfMonth(today), [today]);
-  const maxMonth = useMemo(() => startOfMonth(addMonths(today, 1)), [today]);
-
-  const form = useForm<MbaLandingFormData>({
-    resolver: zodResolver(mbaLandingFormSchema),
-    mode: 'onChange',
+  const form = useForm<MbaLeadDetails>({
+    resolver: zodResolver(mbaLeadDetailsSchema),
+    mode: 'onSubmit',
     defaultValues: {
-      firstName: '',
-      lastName: '',
-      email: '',
+      fullName: '',
       phone: '',
-      careerStage: undefined,
-      mbaReason: undefined,
-      budget: undefined,
-      programTimeline: undefined,
-      biggestChallenge: '',
-      callbackDate: '',
-      callbackTime: '',
+      email: '',
+      couponCode: '',
+      course: undefined,
+      dateOfBirth: '',
+      state: undefined,
+      assisted: undefined,
+      counsellorCode: '',
+      assured: false,
+      consent: false,
     },
   });
 
-  const selectedCallbackDate = form.watch('callbackDate');
+  const assisted = form.watch('assisted');
+  const question = QUESTIONS[step];
 
-  const isDateDisabled = (date: Date) => {
-    const day = startOfDay(date);
-    if (isBefore(day, today)) return true;
-    if (isSunday(date)) return true;
-    const monthStart = startOfMonth(day);
-    if (monthStart < minMonth || monthStart > maxMonth) return true;
-    return false;
+  useEffect(() => {
+    if (phase !== 'bridge') return;
+    const timer = window.setTimeout(() => {
+      setStep(4);
+      setPhase('quiz');
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const selectAnswer = (field: QuizField, value: string) => {
+    setAnswers((current) => ({ ...current, [field]: value }));
+    setStepError('');
+    if (field === 'blocker' && value !== 'stronger_choice') {
+      setBlockerUnlocked(true);
+    }
   };
 
-  const canGoNext = () => {
-    const fieldsByStep: { [key in FormStep]: (keyof MbaLandingFormData)[] } = {
-      1: ['firstName', 'lastName'],
-      2: ['email'],
-      3: ['careerStage'],
-      4: ['mbaReason'],
-      5: ['budget'],
-      6: ['programTimeline'],
-      7: ['biggestChallenge'],
-      8: ['callbackDate', 'callbackTime'],
-    };
-
-    const fieldsToCheck = fieldsByStep[currentStep];
-    return fieldsToCheck.every((field) => {
-      const value = form.getValues(field);
-      return value !== undefined && value !== '' && value !== null;
-    });
+  const goNext = () => {
+    const field = question.field;
+    if (!answers[field]) {
+      setStepError('Please select an option');
+      return;
+    }
+    setStepError('');
+    if (step === 3) {
+      setPhase('bridge');
+      return;
+    }
+    if (step < QUESTIONS.length - 1) {
+      setStep((current) => current + 1);
+      return;
+    }
+    setPhase('details');
   };
 
-  const onSubmit = async (data: MbaLandingFormData) => {
+  const goBack = () => {
+    setStepError('');
+    if (phase === 'details') {
+      setPhase('quiz');
+      setStep(QUESTIONS.length - 1);
+      return;
+    }
+    if (step === 4) {
+      setStep(3);
+      return;
+    }
+    if (step > 0) setStep((current) => current - 1);
+  };
+
+  const onSubmit = async (details: MbaLeadDetails) => {
+    const parsed = mbaLandingFormSchema.safeParse({ ...answers, ...details });
+    if (!parsed.success) {
+      toast.error('Please complete every question before submitting.');
+      return;
+    }
+    const data = parsed.data;
+
     try {
       setIsSubmitting(true);
       const eventId = crypto.randomUUID();
+      const [firstName, ...rest] = data.fullName.trim().split(/\s+/);
+      const lastName = rest.join(' ');
 
-      FacebookPixelEvents.lead(
-        data.email,
-        data.phone,
-        data.firstName,
-        data.lastName,
-        eventId
-      );
+      FacebookPixelEvents.lead(data.email, data.phone, firstName, lastName, eventId);
 
       const response = await fetch('/api/landing/mba-form', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...data,
-          eventId,
-        }),
+        body: JSON.stringify({ ...data, eventId }),
       });
 
       if (!response.ok) {
         throw new Error('Failed to submit form');
       }
 
-      toast.success(
-        "🎉 Thank you! We've received your enquiry. A counsellor will connect with you at your preferred time."
-      );
-      form.reset();
-      setCurrentStep(1);
+      setPhase('success');
+      toast.success('Thank you. A trained advisor will call you.');
     } catch (error) {
       console.error('MBA form submission error:', error);
       toast.error('Failed to submit form. Please try again.');
@@ -183,394 +250,540 @@ export function MbaLandingForm() {
     }
   };
 
-  const handleNext = () => {
-    if (currentStep < 8) {
-      setCurrentStep((prev) => (prev + 1) as FormStep);
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentStep > 1) {
-      setCurrentStep((prev) => (prev - 1) as FormStep);
-    }
-  };
-
-  const handleSubmit = form.handleSubmit(onSubmit);
-
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      <div className="mb-8">
-        <div className="flex justify-between gap-2 mb-4">
-          {steps.map((step) => (
-            <div key={step.number} className="flex-1">
-              <div
-                className={`h-1 rounded-full transition-colors ${
-                  step.number <= currentStep ? 'bg-blue-600' : 'bg-gray-200'
-                }`}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-between items-center">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {steps[currentStep - 1].title}
-            </h2>
-            <p className="text-sm text-gray-600 mt-1">
-              {steps[currentStep - 1].description}
+    <div className="relative mx-auto w-full max-w-xl">
+      <div className="pointer-events-none absolute inset-x-4 -bottom-2 h-8 rounded-b-3xl border border-slate-200 bg-white/80 shadow-sm dark:border-slate-700 dark:bg-slate-800/80" />
+      <div className="pointer-events-none absolute inset-x-8 -bottom-4 h-8 rounded-b-3xl border border-slate-100 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-950/80" />
+
+      <div className="relative rounded-3xl border border-slate-200 bg-white px-5 py-6 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:px-8 sm:py-8">
+        {phase === 'success' ? (
+          <SuccessState />
+        ) : phase === 'bridge' ? (
+          <BridgeState />
+        ) : phase === 'quiz' ? (
+          <>
+            <Progress step={step + 1} />
+            <p className="mt-6 text-xs font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+              Question {step + 1} / {QUESTIONS.length}
             </p>
-          </div>
-          <div className="text-sm font-medium text-gray-500">
-            Step {currentStep} of {steps.length}
-          </div>
-        </div>
-      </div>
+            <h3 className="mt-2 text-2xl font-semibold leading-snug text-slate-950 dark:text-white">
+              {question.title}
+            </h3>
+            {stepError ? (
+              <p className="mt-3 text-sm text-red-600">{stepError}</p>
+            ) : null}
 
-      <Form {...form}>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {currentStep === 1 && (
-            <div className="space-y-4">
-              <FormField
-                control={form.control}
-                name="firstName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base">First Name *</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Your first name"
-                        {...field}
-                        className="h-10"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="lastName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base">Last Name *</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Your last name" {...field} className="h-10" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className="mt-5 max-h-[52vh] space-y-3 overflow-y-auto pr-1">
+              {question.options.map((option) => {
+                const locked = option.locked && !blockerUnlocked;
+                if (locked) {
+                  return (
+                    <div
+                      key={option.value}
+                      className="rounded-xl border border-amber-300 bg-amber-50/70 px-4 py-3 text-center"
+                    >
+                      <p className="flex items-center justify-center gap-2 text-sm font-medium text-amber-900">
+                        <Lock className="h-4 w-4" />
+                        Choose option to unlock
+                      </p>
+                      <p className="mt-2 select-none text-sm text-slate-500 blur-[3px]">
+                        {option.label}
+                      </p>
+                    </div>
+                  );
+                }
+
+                const selected = answers[question.field] === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => selectAnswer(question.field, option.value)}
+                    className={cn(
+                      'flex w-full items-start gap-3 rounded-xl border bg-white px-4 py-3.5 text-left transition-colors dark:bg-slate-950',
+                      selected
+                        ? 'border-blue-600 ring-1 ring-blue-600'
+                        : 'border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-400'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
+                        selected ? 'border-blue-600' : 'border-slate-300'
+                      )}
+                    >
+                      {selected ? <span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> : null}
+                    </span>
+                    <span>
+                      <span
+                      className={cn(
+                        'block text-sm text-slate-900 dark:text-slate-50',
+                        option.description ? 'font-semibold' : 'font-medium'
+                      )}
+                      >
+                        {option.label}
+                      </span>
+                      {option.description ? (
+                        <span className="mt-1 block text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                          {option.description}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-          {currentStep === 2 && (
-            <div className="space-y-4">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base">Email Address *</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="email"
-                        placeholder="your@email.com"
-                        {...field}
-                        className="h-10"
-                        autoFocus
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      We&apos;ll send you program recommendations and updates
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base">WhatsApp/Phone (Optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="+91 98765 43210" {...field} className="h-10" />
-                    </FormControl>
-                    <FormDescription>For counsellor follow-up and support</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          )}
-
-          {currentStep === 3 && (
-            <FormField
-              control={form.control}
-              name="careerStage"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-base">Career Stage *</FormLabel>
-                  <FormControl>
-                    <RadioGroup value={field.value} onValueChange={field.onChange}>
-                      <div className="space-y-3">
-                        {careerStageOptions.map((option) => (
-                          <div key={option.value} className="flex items-center space-x-3">
-                            <RadioGroupItem value={option.value} id={option.value} />
-                            <label
-                              htmlFor={option.value}
-                              className="text-sm font-medium text-gray-700 cursor-pointer flex-1"
-                            >
-                              {option.label}
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {currentStep === 4 && (
-            <FormField
-              control={form.control}
-              name="mbaReason"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-base">
-                    Why am I planning to do an MBA? *
-                  </FormLabel>
-                  <FormControl>
-                    <RadioGroup value={field.value} onValueChange={field.onChange}>
-                      <div className="space-y-3">
-                        {mbaReasonOptions.map((option) => (
-                          <div key={option.value} className="flex items-center space-x-3">
-                            <RadioGroupItem value={option.value} id={option.value} />
-                            <label
-                              htmlFor={option.value}
-                              className="text-sm font-medium text-gray-700 cursor-pointer flex-1"
-                            >
-                              {option.label}
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {currentStep === 5 && (
-            <FormField
-              control={form.control}
-              name="budget"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-base">Your Budget *</FormLabel>
-                  <FormControl>
-                    <RadioGroup value={field.value} onValueChange={field.onChange}>
-                      <div className="space-y-3">
-                        {budgetOptions.map((option) => (
-                          <div key={option.value} className="flex items-center space-x-3">
-                            <RadioGroupItem value={option.value} id={option.value} />
-                            <label
-                              htmlFor={option.value}
-                              className="text-sm font-medium text-gray-700 cursor-pointer flex-1"
-                            >
-                              {option.label}
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {currentStep === 6 && (
-            <FormField
-              control={form.control}
-              name="programTimeline"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-base">Program Start Timeline *</FormLabel>
-                  <FormControl>
-                    <RadioGroup value={field.value} onValueChange={field.onChange}>
-                      <div className="space-y-3">
-                        {programTimelineOptions.map((option) => (
-                          <div key={option.value} className="flex items-center space-x-3">
-                            <RadioGroupItem value={option.value} id={option.value} />
-                            <label
-                              htmlFor={option.value}
-                              className="text-sm font-medium text-gray-700 cursor-pointer flex-1"
-                            >
-                              {option.label}
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {currentStep === 7 && (
-            <FormField
-              control={form.control}
-              name="biggestChallenge"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-base">
-                    What&apos;s Your Biggest Challenge? *
-                  </FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="E.g., I'm unsure which university is recognized and fits my budget..."
-                      {...field}
-                      maxLength={250}
-                      className="min-h-32 resize-none"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {field.value?.length ?? 0}/250 characters
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {currentStep === 8 && (
-            <div className="space-y-6">
-              <FormDescription className="text-sm text-gray-600">
-                Our Official Working Hours: Mon–Sat, 10:30 AM to 6:00 PM
-              </FormDescription>
-
-              <div className="flex justify-center">
-                <Calendar
-                  mode="single"
-                  selected={
-                    selectedCallbackDate
-                      ? new Date(selectedCallbackDate + 'T12:00:00')
-                      : undefined
-                  }
-                  onSelect={(date) => {
-                    form.setValue(
-                      'callbackDate',
-                      date ? format(date, 'yyyy-MM-dd') : '',
-                      { shouldValidate: true }
-                    );
-                  }}
-                  month={calendarMonth}
-                  onMonthChange={setCalendarMonth}
-                  disabled={isDateDisabled}
-                  fromMonth={minMonth}
-                  toMonth={endOfMonth(maxMonth)}
-                  className="rounded-md border"
-                />
-              </div>
-
-              <FormField
-                control={form.control}
-                name="callbackTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <Label>Select a time slot *</Label>
-                    <FormControl>
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[200px] overflow-y-auto pr-1">
-                        {TIME_SLOTS.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() =>
-                              form.setValue('callbackTime', slot, {
-                                shouldValidate: true,
-                              })
-                            }
-                            className={cn(
-                              'text-xs sm:text-sm py-2 px-1 rounded-md border transition-colors',
-                              field.value === slot
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'border-gray-200 hover:border-blue-300 bg-white'
-                            )}
-                          >
-                            {slot}
-                          </button>
-                        ))}
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField control={form.control} name="callbackDate" render={() => <FormMessage />} />
-            </div>
-          )}
-
-          <div className="flex gap-3 pt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handlePrevious}
-              disabled={currentStep === 1}
-              className="flex-1"
-            >
-              <ChevronLeft className="w-4 h-4 mr-2" />
-              Back
-            </Button>
-
-            {currentStep === 8 ? (
-              <Button
-                type="submit"
-                disabled={isSubmitting || !canGoNext()}
-                className="flex-1 bg-blue-600 hover:bg-blue-700"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4 mr-2" />
-                    Get My Free Program-Fit Report
-                  </>
-                )}
-              </Button>
-            ) : (
+            <div className="mt-6 flex gap-3">
               <Button
                 type="button"
-                onClick={handleNext}
-                disabled={!canGoNext()}
-                className="flex-1 bg-blue-600 hover:bg-blue-700"
+                variant="outline"
+                onClick={goBack}
+                disabled={step === 0}
+                className="h-12 flex-1 rounded-xl border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Back
+              </Button>
+              <Button
+                type="button"
+                onClick={goNext}
+                className="h-12 flex-1 rounded-xl bg-blue-600 text-white hover:bg-blue-700"
               >
                 Next
-                <ChevronRight className="w-4 h-4 ml-2" />
+                <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
-            )}
-          </div>
-        </form>
-      </Form>
+            </div>
+          </>
+        ) : (
+          <DetailsStep
+            form={form}
+            assisted={assisted}
+            couponNote={couponNote}
+            isSubmitting={isSubmitting}
+            onBack={goBack}
+            onApplyCoupon={() => {
+              const code = form.getValues('couponCode')?.trim();
+              setCouponNote(
+                code
+                  ? 'Code saved. A counsellor will confirm it when they call.'
+                  : 'Enter a coupon code first.'
+              );
+            }}
+            onSubmit={form.handleSubmit(onSubmit)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
-      <p className="text-xs text-gray-500 text-center mt-6">
-        By submitting this form, you agree to our{' '}
-        <a href="/privacy" className="underline hover:text-gray-700">
-          Privacy Policy
-        </a>
-        . We&apos;ll send you program recommendations and helpful guidance — no spam.
+function Progress({ step }: { step: number }) {
+  return (
+    <div className="flex gap-1.5" aria-hidden="true">
+      {QUESTIONS.map((question, index) => (
+        <span
+          key={question.field}
+          className={cn(
+            'h-1 flex-1 rounded-full',
+            index < step ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+function BridgeState() {
+  return (
+    <div className="px-2 py-16 text-center">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">
+        Profile recorded
       </p>
+      <h3 className="mt-3 text-2xl font-semibold text-slate-950 dark:text-white">
+        Got it. You&apos;re at a stage where the type of MBA matters more than just having one.
+      </h3>
+      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Next question loading...</p>
+    </div>
+  );
+}
+
+function SuccessState() {
+  return (
+    <div className="px-2 py-14 text-center">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+        <Check className="h-6 w-6" />
+      </div>
+      <h3 className="mt-4 text-2xl font-semibold text-slate-950 dark:text-white">You&apos;re on the list.</h3>
+      <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+        Trained CDA will call you first. Every advisor here is trained by Experienced Mentors.
+      </p>
+    </div>
+  );
+}
+
+function DetailsStep({
+  form,
+  assisted,
+  couponNote,
+  isSubmitting,
+  onBack,
+  onApplyCoupon,
+  onSubmit,
+}: {
+  form: ReturnType<typeof useForm<MbaLeadDetails>>;
+  assisted: string | undefined;
+  couponNote: string;
+  isSubmitting: boolean;
+  onBack: () => void;
+  onApplyCoupon: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <Form {...form}>
+      <form onSubmit={onSubmit} className="space-y-5">
+        <div className="flex items-start gap-3 rounded-2xl bg-indigo-50 px-4 py-3 text-indigo-950 dark:bg-indigo-950 dark:text-indigo-50">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white">
+            <Star className="h-4 w-4" />
+          </span>
+          <p className="text-sm font-medium leading-relaxed">
+            We need to verify you&apos;re a real student, not a bot, to share confidential &amp;
+            exclusive data
+          </p>
+        </div>
+
+        <FormField
+          control={form.control}
+          name="fullName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>Full Name</FormLabel>
+              <FormControl>
+                <input placeholder="Full Name" className={fieldClass} {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="phone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>Phone Number</FormLabel>
+              <FormControl>
+                <div className="relative">
+                  <div className="flex h-11 items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-500 dark:bg-slate-950">
+                    <span className="flex items-center gap-2 border-r border-slate-300 px-3 text-sm font-medium text-slate-800 dark:border-slate-500 dark:text-slate-100">
+                      <span aria-hidden="true">🇮🇳</span>
+                      +91
+                    </span>
+                    <input
+                      {...field}
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="Phone Number"
+                      className="h-full w-full bg-transparent px-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-slate-50 dark:placeholder:text-slate-400"
+                      onChange={(event) =>
+                        field.onChange(event.target.value.replace(/\D/g, '').slice(0, 10))
+                      }
+                    />
+                  </div>
+                  <span className="absolute -bottom-3 right-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                    <ShieldCheck className="h-3 w-3" />
+                    We Don&apos;t spam
+                  </span>
+                </div>
+              </FormControl>
+              <FormMessage className="pt-2" />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem className="pt-1">
+              <FormLabel className={labelClass}>Email</FormLabel>
+              <FormControl>
+                <input type="email" placeholder="Email" className={fieldClass} {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="couponCode"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>
+                Apply Whiteboard Consultants Coupon
+              </FormLabel>
+              <FormControl>
+                <div className="flex h-11 items-center overflow-hidden rounded-lg border border-slate-300 bg-white pr-1 dark:border-slate-500 dark:bg-slate-950">
+                  <input
+                    {...field}
+                    placeholder="Have a coupon code? Type here"
+                    className="h-full w-full bg-transparent px-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-slate-50 dark:placeholder:text-slate-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={onApplyCoupon}
+                    className="shrink-0 rounded-md bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-50 dark:hover:bg-slate-600"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </FormControl>
+              {couponNote ? (
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{couponNote}</p>
+              ) : null}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="course"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>Select course</FormLabel>
+              <FormControl>
+                <select
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  className={cn(fieldClass, 'w-full px-3')}
+                >
+                  <option value="">Select course</option>
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="dateOfBirth"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>Date of birth</FormLabel>
+              <FormControl>
+                <input type="date" className={fieldClass} {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="state"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>State</FormLabel>
+              <FormControl>
+                <select
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  className={cn(fieldClass, 'w-full px-3')}
+                >
+                  <option value="">Select State</option>
+                  {indianStates.map((state) => (
+                    <option key={state} value={state}>
+                      {state}
+                    </option>
+                  ))}
+                </select>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="assisted"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className={labelClass}>
+                Were you assisted by someone?
+              </FormLabel>
+              <FormControl>
+                <div className="flex gap-3">
+                  {yesNoOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => field.onChange(option.value)}
+                      className={cn(
+                        'flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border text-sm font-medium',
+                        field.value === option.value
+                          ? 'border-blue-600 bg-white text-blue-800 ring-1 ring-blue-600 dark:bg-slate-950 dark:text-blue-200'
+                          : 'border-slate-300 bg-white text-slate-800 dark:border-slate-500 dark:bg-slate-950 dark:text-slate-100'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-4 w-4 items-center justify-center rounded-full border',
+                          field.value === option.value ? 'border-blue-600' : 'border-slate-300'
+                        )}
+                      >
+                        {field.value === option.value ? (
+                          <span className="h-2 w-2 rounded-full bg-blue-600" />
+                        ) : null}
+                      </span>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {assisted === 'yes' ? (
+          <FormField
+            control={form.control}
+            name="counsellorCode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className={labelClass}>
+                  Counsellor code
+                </FormLabel>
+                <FormControl>
+                  <input placeholder="Optional" className={fieldClass} {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : null}
+
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-slate-600 dark:bg-slate-800">
+          <FormField
+            control={form.control}
+            name="assured"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-3 space-y-0">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                    className={checkboxClass}
+                  />
+                </FormControl>
+                <FormLabel className="flex items-center gap-2 text-base font-semibold text-slate-950 dark:text-white">
+                  Whiteboard Consultants Assured
+                  <BadgeCheck className="h-5 w-5 text-blue-600" />
+                </FormLabel>
+              </FormItem>
+            )}
+          />
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <TrustPoint icon={RefreshCw} label="100% Refund Support" />
+            <TrustPoint icon={Handshake} label="5 Days Fees Increase Lock" />
+            <TrustPoint icon={Shield} label="Post Admission Support" />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 dark:border-blue-800 dark:bg-blue-950">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-200">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <p className="text-sm font-medium italic leading-relaxed text-blue-900 dark:text-blue-100">
+            Trained CDA will call you first. Every advisor here is trained by Experienced Mentors.
+          </p>
+        </div>
+
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="mx-auto flex h-12 w-full max-w-xs rounded-xl bg-blue-600 text-base text-white hover:bg-blue-700"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Submitting...
+            </>
+          ) : (
+            <>
+              Next
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </>
+          )}
+        </Button>
+
+        <p className="flex items-center justify-center gap-2 text-center text-sm font-medium text-emerald-800 dark:text-emerald-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-950">
+            <Lock className="h-3.5 w-3.5" />
+            Your personal information is secure with us
+          </span>
+        </p>
+
+        <FormField
+          control={form.control}
+          name="consent"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex items-start gap-3">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value === true}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                    className={cn('mt-0.5', checkboxClass)}
+                  />
+                </FormControl>
+                <FormLabel className="text-sm font-normal leading-relaxed text-slate-800 dark:text-slate-100">
+                  I have read and agree to the{' '}
+                  <a href="/privacy" className="font-semibold text-blue-800 underline dark:text-blue-200">
+                    Privacy Policy
+                  </a>{' '}
+                  and agree to be contacted by Whiteboard Consultants about Online MBA programs.
+                </FormLabel>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm font-semibold text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
+        >
+          <ChevronLeft className="mr-1 inline h-4 w-4" />
+          Back
+        </button>
+      </form>
+    </Form>
+  );
+}
+
+function TrustPoint({
+  icon: Icon,
+  label,
+}: {
+  icon: typeof Shield;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-700 text-white">
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="text-xs font-semibold leading-tight text-slate-800 dark:text-slate-100">{label}</span>
     </div>
   );
 }

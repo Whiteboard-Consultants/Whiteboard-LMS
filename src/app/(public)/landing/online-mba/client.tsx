@@ -16,7 +16,7 @@ export function OnlineMbaLandingClient() {
   return (
     <div className="w-full bg-white min-h-screen">
       <LandingHeader
-        ctaLabel="Check My Fit – Free"
+        ctaLabel="Find My Right MBA"
         formSectionId="mba-form-section"
       />
 
@@ -30,24 +30,23 @@ export function OnlineMbaLandingClient() {
 
       <section
         id="mba-form-section"
-        className="py-20 bg-gradient-to-br from-blue-50/80 via-indigo-50/60 to-blue-50/80 scroll-mt-16"
+        className="scroll-mt-16 bg-gradient-to-br from-blue-50/80 via-indigo-50/60 to-blue-50/80 py-20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950"
       >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-              Get My Free Program-Fit Report
+            <h2 className="mb-4 text-4xl font-bold text-slate-950 dark:text-white md:text-5xl">
+              Find the MBA that fits you
             </h2>
-            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-              Fill in a few details and we&apos;ll match you with programmes that fit your
-              career stage, budget, and timeline. A counsellor will walk you through the
-              report on a 15-minute call.
+            <p className="mx-auto max-w-2xl text-xl text-slate-700 dark:text-slate-200">
+              Answer 10 short questions about your career stage. A trained advisor from
+              Whiteboard Consultants will call you with a match.
             </p>
-            <p className="text-sm text-gray-500 mt-4">
+            <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
               Free · No obligation · Takes a few minutes
             </p>
           </div>
 
-          <div className="backdrop-blur-md bg-white/60 border border-white/80 rounded-2xl p-6 sm:p-10 shadow-lg">
+          <div className="rounded-2xl border border-white/80 bg-white/80 p-6 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/80 sm:p-10">
             <MbaLandingForm />
           </div>
         </div>
@@ -68,7 +67,7 @@ export function OnlineMbaLandingClient() {
             onClick={handleCtaClick}
             className="px-8 py-4 bg-white hover:bg-gray-100 text-primary rounded-lg font-semibold text-lg transition-colors"
           >
-            Get My Free Program-Fit Report
+            Find My Right MBA
           </button>
           <p className="text-sm text-blue-200 mt-6">
             Already spoken to a counsellor?{' '}

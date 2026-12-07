@@ -7,10 +7,16 @@ import {
 } from '@/lib/mba-landing-email-service';
 import { sendMetaLeadEvent } from '@/lib/meta-conversions-api';
 import {
-  getBudgetLabel,
-  getCareerStageLabel,
-  getMbaReasonLabel,
-  getProgramTimelineLabel,
+  getBlockerLabel,
+  getCareerNowLabel,
+  getCourseLabel,
+  getIndustryLabel,
+  getLearningStyleLabel,
+  getMbaPriorityLabel,
+  getQualificationLabel,
+  getSuccessLabel,
+  getWorkExperienceLabel,
+  getWorkSituationLabel,
   mbaLandingFormSchema,
 } from '@/lib/schemas/mba-landing-form';
 
@@ -38,6 +44,10 @@ export async function POST(request: NextRequest) {
 
     const data = parsed.data;
     const submittedAt = new Date().toISOString();
+    const nameParts = data.fullName.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ') || '-';
+    const phone = `+91${data.phone}`;
     const eventId =
       typeof body?.eventId === 'string' && body.eventId.trim()
         ? body.eventId.trim()
@@ -60,20 +70,37 @@ export async function POST(request: NextRequest) {
     const { data: inserted, error } = await supabase
       .from('mba_landing_form_responses')
       .insert({
-        first_name: data.firstName,
-        last_name: data.lastName,
+        first_name: firstName,
+        last_name: lastName,
         email: data.email,
-        phone_number: data.phone || null,
-        career_stage: data.careerStage,
-        mba_reason: data.mbaReason,
-        budget: data.budget,
-        program_timeline: data.programTimeline,
-        biggest_challenge: data.biggestChallenge,
-        callback_date: data.callbackDate,
-        callback_time: data.callbackTime,
+        phone_number: phone,
+        career_stage: getCareerNowLabel(data.careerNow).slice(0, 100),
+        mba_reason: getMbaPriorityLabel(data.mbaPriority).slice(0, 100),
+        budget: getCourseLabel(data.course).slice(0, 100),
+        program_timeline: getWorkExperienceLabel(data.workExperience).slice(0, 100),
+        biggest_challenge: getBlockerLabel(data.blocker).slice(0, 250),
+        callback_date: submittedAt.slice(0, 10),
+        callback_time: 'Advisor will call',
         response_data: {
-          formVersion: '1.0',
+          formVersion: '2.0',
           completedAt: submittedAt,
+          qualification: getQualificationLabel(data.qualification),
+          workExperience: getWorkExperienceLabel(data.workExperience),
+          workSituation: getWorkSituationLabel(data.workSituation),
+          industry: getIndustryLabel(data.industry),
+          blocker: getBlockerLabel(data.blocker),
+          mbaPriority: getMbaPriorityLabel(data.mbaPriority),
+          careerNow: getCareerNowLabel(data.careerNow),
+          learningStyle: getLearningStyleLabel(data.learningStyle),
+          successLooksLike: getSuccessLabel(data.successLooksLike),
+          claimSupport: data.claimSupport,
+          course: getCourseLabel(data.course),
+          dateOfBirth: data.dateOfBirth,
+          state: data.state,
+          assisted: data.assisted,
+          counsellorCode: data.counsellorCode || null,
+          couponCode: data.couponCode || null,
+          assured: Boolean(data.assured),
         },
         ip_address: ipAddress,
         user_agent: userAgent,
@@ -90,18 +117,28 @@ export async function POST(request: NextRequest) {
     }
 
     const { error: contactError } = await supabase.from('contact_submissions').insert({
-      first_name: data.firstName.trim(),
-      last_name: data.lastName.trim(),
+      first_name: firstName,
+      last_name: lastName,
       email: data.email.trim().toLowerCase(),
-      phone: data.phone?.trim() || 'Not provided',
+      phone,
       inquiry_type: 'Online MBA',
       message: [
-        `Career stage: ${getCareerStageLabel(data.careerStage)}`,
-        `Why MBA: ${getMbaReasonLabel(data.mbaReason)}`,
-        `Budget: ${getBudgetLabel(data.budget)}`,
-        `Program timeline: ${getProgramTimelineLabel(data.programTimeline)}`,
-        `Biggest challenge: ${data.biggestChallenge}`,
-        `Preferred callback: ${data.callbackDate} ${data.callbackTime}`,
+        `Qualification: ${getQualificationLabel(data.qualification)}`,
+        `Experience: ${getWorkExperienceLabel(data.workExperience)}`,
+        `Work situation: ${getWorkSituationLabel(data.workSituation)}`,
+        `Industry: ${getIndustryLabel(data.industry)}`,
+        `Blocker: ${getBlockerLabel(data.blocker)}`,
+        `MBA priority: ${getMbaPriorityLabel(data.mbaPriority)}`,
+        `Career now: ${getCareerNowLabel(data.careerNow)}`,
+        `Learning style: ${getLearningStyleLabel(data.learningStyle)}`,
+        `Success looks like: ${getSuccessLabel(data.successLooksLike)}`,
+        `Claim support: ${data.claimSupport}`,
+        `Course: ${getCourseLabel(data.course)}`,
+        `Date of birth: ${data.dateOfBirth}`,
+        `State: ${data.state}`,
+        `Assisted: ${data.assisted}${data.counsellorCode ? ` (${data.counsellorCode})` : ''}`,
+        `Coupon: ${data.couponCode || 'None'}`,
+        `Whiteboard Consultants Assured: ${data.assured ? 'Yes' : 'No'}`,
         `Source: ${sourceUrl}`,
       ].join('\n'),
       submitted_at: submittedAt,
@@ -125,9 +162,9 @@ export async function POST(request: NextRequest) {
           eventSourceUrl: sourceUrl,
           userData: {
             email: data.email,
-            phone: data.phone,
-            firstName: data.firstName,
-            lastName: data.lastName,
+            phone,
+            firstName,
+            lastName,
             fbp,
             fbc,
             clientIpAddress: ipAddress,

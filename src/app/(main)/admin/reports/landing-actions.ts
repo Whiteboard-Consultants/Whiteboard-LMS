@@ -40,6 +40,42 @@ export interface LandingLead {
   summary: string;
 }
 
+function summarizeMbaLead(row: {
+  career_stage?: string | null;
+  mba_reason?: string | null;
+  budget?: string | null;
+  program_timeline?: string | null;
+  callback_date?: string | null;
+  callback_time?: string | null;
+  response_data?: {
+    formVersion?: string;
+    course?: string;
+    workExperience?: string;
+    careerNow?: string;
+    state?: string;
+    industry?: string;
+  } | null;
+}): string {
+  const details = row.response_data;
+  if (details?.formVersion === '2.0') {
+    return [details.course, details.workExperience, details.careerNow, details.industry, details.state]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  return [
+    getCareerStageLabel(row.career_stage || ''),
+    getMbaReasonLabel(row.mba_reason || ''),
+    getBudgetLabel(row.budget || ''),
+    getProgramTimelineLabel(row.program_timeline || ''),
+    row.callback_date
+      ? `Callback: ${row.callback_date} ${row.callback_time || ''}`.trim()
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 const SOURCE_LABELS: Record<LandingLeadSource, string> = {
   'online-mba': 'Online MBA',
   'resume-mastery': 'Resume Mastery',
@@ -83,17 +119,7 @@ export async function fetchLandingRegistrations(): Promise<{
           email: row.email || '',
           phone: row.phone_number || '',
           submittedAt: row.created_at,
-          summary: [
-            getCareerStageLabel(row.career_stage || ''),
-            getMbaReasonLabel(row.mba_reason || ''),
-            getBudgetLabel(row.budget || ''),
-            getProgramTimelineLabel(row.program_timeline || ''),
-            row.callback_date
-              ? `Callback: ${row.callback_date} ${row.callback_time || ''}`.trim()
-              : '',
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          summary: summarizeMbaLead(row),
         });
       }
     } else if (mbaResult.error) {
